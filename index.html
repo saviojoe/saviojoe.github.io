@@ -582,6 +582,7 @@
   /* journal: a three-across contact sheet; the story of each frame shows as it develops */
   .sheet-story{ display:none; }
   .sheet-track.pinned #contact .fr .ph{ will-change:transform; box-shadow:0 10px 24px -12px rgba(0,0,0,.8); }
+  .sheet-track.pinned #contact .fr .ph::after{ opacity:var(--neg, 1); transition:none; }
   .sheet-track.pinned.m .sheet-wrap{ padding:14px 14px 16px; }
   .sheet-track.pinned.m .contact{ grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px 8px; }
   .sheet-track.pinned.m .fr .n > span:last-child{ display:none; }
@@ -1619,6 +1620,8 @@
         ph.style.transformOrigin = '50% 100%';
         ph.style.transform = s > 1.001 ? `scale(${s.toFixed(4)})` : '';
         f.style.zIndex = s > 1.001 ? 2 : '';
+        // developing follows the scroll too: the negative clears as you approach a frame and is gone when it's in focus
+        f.style.setProperty('--neg', Math.min(1, Math.max(0, (k - fNow) / .7)).toFixed(3));
         f.classList.toggle('focus', amp > .5 && Math.round(fNow) === k);
       });
     };
@@ -1664,8 +1667,8 @@
           top = Math.max(20, (innerHeight - wrapEl.offsetHeight) / 2);
         }
         wrapEl.style.top = pinned ? top + 'px' : '';
-        // a screen's height of scrolling for every four frames
-        track.style.height = pinned ? wrapEl.offsetHeight + VH() * prints.length / 4 + 'px' : '';
+        // a screen's height of scrolling for every three frames
+        track.style.height = pinned ? wrapEl.offsetHeight + VH() * prints.length / 3 + 'px' : '';
       };
       let most = 0;
       const update = () => {
