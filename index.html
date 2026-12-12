@@ -530,14 +530,14 @@
   footer .wrap{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 
   /* ---------- phones: the same pinned, scroll-played moments as desktop, laid out for a narrow screen ---------- */
-  .lt-track.pinned .lt-pin, .kp-track.pinned .kp, .stops-track.pinned .stops-pin, .case.pinned .case-in{ position:sticky; }
-  /* light table: the strip runs under a viewer that stays in the middle */
-  .lt-track.pinned .lightbox{ --fw:min(178px, 47vw); height:calc(var(--fw) * 2 / 3 + 150px); overflow:hidden; scroll-snap-type:none; }
-  .lt-track.pinned .lt-layer{ position:absolute; inset:0; display:grid; place-items:center start; padding:0; width:auto; }
-  .lt-track.pinned .strip{ width:max-content; grid-template-columns:repeat(6, var(--fw)); will-change:transform; }
-  .lt-track.pinned .neg{ scroll-snap-align:none; }
-  .lt-track.pinned .vrail, .lt-track.pinned .carriage{ display:block; }
-  .lt-track.pinned .lt-cap{ min-height:6.2em; justify-content:flex-start; }
+  .kp-track.pinned .kp-pin, .stops-track.pinned .stops-pin, .case.pinned .case-in{ position:sticky; }
+  /* Kinemi: when the window pins, a header and one plain line say what's happening */
+  .kp-cap{ display:none; }
+  .kp-track.pinned .kp-cap{ display:block; margin-bottom:12px; }
+  .kp-cap .meta{ margin-bottom:6px; }
+  .kp-cap p{ margin:0; min-height:4.5em; font-size:17px; line-height:1.5; color:var(--ink); }
+  .kp-cap p b{ color:var(--red); font-weight:600; }
+  .kp-track.pinned .kp .win-foot{ display:none; }
   /* cases: demo on top, then the case, then one part of the story at a time */
   .case.pinned{ padding:0; border-top:0; }
   .case.pinned .case-in{ gap:12px; padding:8px 0; background:var(--paper-2); }
@@ -800,7 +800,7 @@
         <div class="big-num"><div><b>20</b><span class="mono">Film looks</span></div><div><b>100%</b><span class="mono">In your browser</span></div><div><b>₹59</b><span class="mono">For 3 films</span></div></div>
         <div class="links"><a href="https://kinemifilms.com/" target="_blank" rel="noopener">kinemifilms.com ↗</a></div>
       </div>
-      <div class="kp-track" id="kpTrack"><div class="win kp" id="kp" data-in>
+      <div class="kp-track" id="kpTrack"><div class="kp-pin"><div class="kp-cap" aria-live="polite"><div class="meta mono"><b>Kinemi</b> · what happens to your videos</div><p id="kpNow"></p></div><div class="win kp" id="kp" data-in>
         <div class="win-bar mono"><span class="dots"><i></i><i></i><i></i></span><span class="t">How a film gets made</span><span id="kpState">00:00</span></div>
         <div class="kp-body">
           <div class="kp-row" data-s="1"><span class="kp-l mono"><b>01</b> Eight videos go in, in the order they were shot</span><div class="kp-clips" id="kpClips"></div></div>
@@ -810,7 +810,7 @@
             <div class="kp-out"><div class="kp-strip" id="kpStrip"></div><div class="kp-meta mono"><span>Look: <b id="kpLook">Natural</b></span><span>00:16 · 9:16 · MP4</span></div></div></div>
         </div>
         <div class="win-foot mono">What happens to your videos, all inside the browser. Try it on your own at kinemifilms.com</div>
-      </div></div>
+      </div></div></div>
     </div></div>
 
     <div class="pair">
@@ -1180,25 +1180,7 @@
     if(fine.matches){ measure(); cur = target = slotFor(4); draw(); requestAnimationFrame(() => rest()); }
     addEventListener('resize', () => { if(fine.matches){ measure(); cur = target = slotFor(frames.indexOf(over) > -1 ? frames.indexOf(over) : 4); draw(); } });
 
-    // phones: the light table pins and scrolling runs the strip under the viewer, which stays in the middle
-    let lt = null;
-    if(phone && !fine.matches){
-      lt = phonePin($('#ltTrack'), $('#ltTrack .lt-pin'), () => VH() * 1.3);
-      const run = () => {
-        if(!lt.on()) return;
-        const p = lt.progress(), [i, g] = detent((p - .04) / .92, frames.length);
-        if(p > 0) moved = true;
-        cur = target = slotFor(i) + (slotFor(i + 1) - slotFor(i)) * g; draw();
-        // every frame the viewer has passed is developed, even on a quick flick
-        if(moved) frames.forEach((f, k) => { if(slotFor(k) <= cur + fw * .3) develop(f); });
-        const mid = cur + cw / 2;
-        strip.style.transformOrigin = mid + 'px 50%';
-        strip.style.transform = `translateX(${(box.clientWidth / 2 - mid).toFixed(1)}px) rotate(-2deg)`;
-      };
-      const lay = () => { if(lt.layout()){ measure(); run(); } else strip.style.transform = ''; };
-      lay(); relayout.push(lay); onScroll(run);
-      if(lt.on()) $('#ltHint').textContent = 'keep scrolling: the strip runs under the viewer';
-    }
+    const lt = null;
     // touch: frames develop as they reach the middle of the strip
     if(!fine.matches && !(lt && lt.on())){
       const io = new IntersectionObserver(es => es.forEach(e => {
@@ -1459,7 +1441,7 @@
       ['Expired film', 'hue-rotate(18deg) saturate(.8) sepia(.25) contrast(.9) brightness(1.08)'],
       ['Teal & orange', 'hue-rotate(-12deg) saturate(1.35) contrast(1.1)']
     ];
-    const N = clips.length, grad = c => `linear-gradient(160deg, ${c})`;
+    const N = clips.length, grad = c => `linear-gradient(160deg, ${c})`, now = $('#kpNow');
     const cEl = $('#kpClips'), wave = $('#kpWave'), slots = $('#kpSlots'), strip = $('#kpStrip'), look = $('#kpLook'), clock = $('#kpState');
     const rows = $$('.kp-row', box), why = $('#kpWhy');
     clips.forEach(([g, len, at], k) => {
@@ -1508,6 +1490,19 @@
       const li = dev ? Math.min(looks.length - 1, Math.floor((t - .75) / .2 * looks.length)) : 0;
       if(li !== prevLook){ prevLook = li; look.textContent = looks[li][0]; frames.forEach(f => f.style.filter = looks[li][1]); }
       clock.textContent = stage < 3 ? '00:00' : stage === 3 ? fmt(nSlot * 2) : '00:16';
+      // phones: say the step in plain words above the window
+      if(now){
+        const k = stage + ':' + (stage === 2 ? nPick : stage === 4 ? li : 0);
+        if(k !== now._k){
+          now._k = k;
+          now.innerHTML = [
+            '<b>1 of 4.</b> Eight videos from a beach day go in, in the order they were shot.',
+            '<b>2 of 4.</b> Kinemi keeps the best three seconds of each one' + (nPick ? ', like ' + ['the waves', 'a laugh', 'a steady shot', 'everyone in frame', 'someone turning to the camera', 'a toast', 'a cheer', 'the sunset'][nPick - 1] + '.' : '.'),
+            '<b>3 of 4.</b> Those moments are cut so each one lands on a beat of the song.',
+            '<b>4 of 4.</b> The 16-second film is developed on a film look: ' + looks[li][0] + '.'
+          ][stage - 1];
+        }
+      }
     };
     if(reduce){ render(1); return; }
 
@@ -1537,7 +1532,7 @@
     }
     // phones: the pipeline window pins and scrolling plays the film through, like desktop
     if(phone){
-      const P = phonePin($('#kpTrack'), box, () => VH() * 1.6);
+      const P = phonePin($('#kpTrack'), $('#kpTrack .kp-pin'), () => VH() * 1.8);
       if(P.layout()){
         let last = -1;
         const update = () => { if(!P.on()) return; const t = Math.min(1, P.progress() / .92); if(Math.abs(t - last) > .0005){ last = t; render(t); } };
