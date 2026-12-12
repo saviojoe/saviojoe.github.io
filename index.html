@@ -581,7 +581,7 @@
   .stops-track.pinned .stop .ph img:first-child{ aspect-ratio:1; }
   /* journal: a three-across contact sheet; the story of each frame shows as it develops */
   .sheet-story{ display:none; }
-  .sheet-track.pinned #contact .fr{ transition:none; will-change:transform; }
+  .sheet-track.pinned #contact .fr .ph{ will-change:transform; box-shadow:0 10px 24px -12px rgba(0,0,0,.8); }
   .sheet-track.pinned.m .sheet-wrap{ padding:14px 14px 16px; }
   .sheet-track.pinned.m .contact{ grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px 8px; }
   .sheet-track.pinned.m .fr .n > span:last-child{ display:none; }
@@ -1613,12 +1613,12 @@
     let fTarget = -1, fNow = -1, amp = 0, ampT = 0, raf = 0;
     const N = prints.length;
     const dock = () => {
-      const c = getComputedStyle(sheet).gridTemplateColumns.split(' ').length;
       prints.forEach((f, k) => {
-        const g = Math.max(0, 1 - Math.abs(k - fNow) / 1.25), s = 1 + .2 * amp * g * g * (3 - 2 * g), col = k % c;
-        f.style.transformOrigin = (col === 0 ? '0%' : col === c - 1 ? '100%' : '50%') + ' 50%';
-        f.style.transform = s > 1.001 ? `scale(${s.toFixed(4)})` : '';
-        f.style.zIndex = s > 1.001 ? Math.round(s * 100) : '';
+        // only the photo grows, from its bottom edge, and only into the gap around it: captions stay put and readable
+        const g = Math.max(0, 1 - Math.abs(k - fNow)), s = 1 + .1 * amp * g * g * (3 - 2 * g), ph = f.firstElementChild;
+        ph.style.transformOrigin = '50% 100%';
+        ph.style.transform = s > 1.001 ? `scale(${s.toFixed(4)})` : '';
+        f.style.zIndex = s > 1.001 ? 2 : '';
         f.classList.toggle('focus', amp > .5 && Math.round(fNow) === k);
       });
     };
