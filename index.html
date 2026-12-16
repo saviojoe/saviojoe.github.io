@@ -1122,6 +1122,8 @@
   /* ---------- pins: shared by desktop and phones ---------- */
   // phones get the same pinned, scroll-played sections as desktop, laid out for the narrow screen
   const phone = !reduce && matchMedia('(max-width:900px)').matches;
+  // phone vs desktop layout is chosen at load; if the window is resized across that line (or below the desktop pin's height), reload into the right one
+  if(!reduce) ['(max-width:900px)', '(min-width:901px) and (min-height:720px)'].forEach(q => matchMedia(q).addEventListener('change', () => location.reload()));
   // a steady screen height: 100svh ignores the browser bar sliding in and out, so pinned sections never jump
   const vhProbe = document.createElement('div');
   vhProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
