@@ -519,6 +519,9 @@
   .pin-title .pt{ display:block; font-weight:800; font-stretch:75%; font-size:clamp(1.6rem, 2.6vw, 2.2rem); line-height:1; letter-spacing:-.01em; }
   .pinned.notitle .pin-title{ display:none; }
   .kin .pin-title{ grid-column:1 / -1; }
+  .pt-row{ display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+  .pin-skip{ margin-bottom:4px; }
+  @media (min-width:901px){ .pin-skip{ display:none; } } /* desktop skips with the bottom-right button */
   @media (max-width:900px){ .pinned .pin-title{ margin-bottom:10px; } .pin-title .pt{ font-size:1.45rem; } }
   .contact{ display:grid; grid-template-columns:repeat(4,1fr); gap:20px 16px; }
   .fr{ position:relative; cursor:zoom-in; background:none; border:0; padding:0; text-align:left; color:var(--on-film); }
@@ -1016,7 +1019,7 @@
     <div class="kicker mono"><b>▸ 06</b><span>Journal · the contact sheet</span></div>
     <h2 data-in>Mostly shot on film</h2>
     <p class="lede" data-in>Travel roughly once a quarter. With 36 exposures a roll and a real cost per frame, there's no room to chase the perfect shot, only the ones that felt worth it. Keep scrolling to develop the roll; hover a frame for the story.</p>
-    <div class="sheet-track" id="sheetTrack"><div class="sheet-pin"><div class="pin-title" aria-hidden="true"><div class="kicker mono"><b>▸ 06</b><span>Journal · the contact sheet</span></div><b class="pt">Mostly shot on film</b></div><div class="sheet-wrap" data-in><div class="sheet-head mono" aria-hidden="true"><span>SJ 400 · Roll 01</span><span id="devCount">00 / 12 developed</span></div><div class="contact" id="contact"></div><div class="sheet-story" id="sheetStory" aria-live="polite"></div></div></div></div>
+    <div class="sheet-track" id="sheetTrack"><div class="sheet-pin"><div class="pin-title"><div class="pt-row"><div aria-hidden="true"><div class="kicker mono"><b>▸ 06</b><span>Journal · the contact sheet</span></div><b class="pt">Mostly shot on film</b></div><a class="kp-skip pin-skip mono" href="#log">Skip ↓</a></div></div><div class="sheet-wrap" data-in><div class="sheet-head mono" aria-hidden="true"><span>SJ 400 · Roll 01</span><span id="devCount">00 / 12 developed</span></div><div class="contact" id="contact"></div><div class="sheet-story" id="sheetStory" aria-live="polite"></div></div></div></div>
   </div>
 </section>
 <dialog id="viewer">
@@ -1508,9 +1511,17 @@
     caseEls.forEach((c, i) => { const r = c.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = i; });
     const kt = $('#kinTrack.pinned');
     if(cur < 0 && kt){ const r = kt.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = 'kin'; }
+    const jt = $('#sheetTrack.pinned');
+    if(cur < 0 && jt){ const r = jt.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = 'journal'; }
     nextBtn.classList.toggle('show', cur !== -1);
     if(cur === -1 || nextBtn._cur === cur) return;
     nextBtn._cur = cur;
+    if(cur === 'journal'){
+      nextBtn.href = '#log';
+      $('small', nextBtn).textContent = 'Journal';
+      $('b', nextBtn).textContent = 'Skip ahead';
+      return;
+    }
     if(cur === 'kin'){
       nextBtn.href = '#moreBuilds';
       $('small', nextBtn).textContent = 'Kinemi';
@@ -1556,7 +1567,7 @@
   addEventListener('scroll', () => requestAnimationFrame(tb), { passive:true }); tb();
 
   // the case bar and the next button land at the start of a case, where its demo begins
-  $$('.next-case, .case-tabs a, .kp-skip').forEach(a => a.addEventListener('click', e => {
+  $$('.next-case, .case-tabs a, .kp-skip, .pin-skip').forEach(a => a.addEventListener('click', e => {
     const t = $(a.getAttribute('href')); if(!t) return;
     e.preventDefault();
     const navH = t.classList.contains('case') && (pin || t.classList.contains('pinned')) ? 0 : 70;
