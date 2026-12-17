@@ -350,7 +350,7 @@
   .fields details[open] summary::after{ content:"–"; }
   .fields p{ margin:0 0 14px; color:var(--muted); }
   .case-demo{ position:sticky; top:24px; align-self:start; }
-  .stage{ position:relative; aspect-ratio:16/11; overflow:hidden; }
+  .stage{ position:relative; aspect-ratio:16/11; overflow:hidden; contain:layout paint style; } /* its demo redraws on scroll; keep that work inside the box */
   .scrub{ display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:12px 14px; border-top:1px solid var(--line); }
   .scrub label{ display:flex; justify-content:space-between; color:var(--muted); font-size:11px; grid-column:1; }
   .scrub .bar{ grid-column:1; height:4px; background:var(--line); border-radius:2px; overflow:hidden; }
@@ -1118,6 +1118,15 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const pic = k => $('#pics').content.querySelector(`[data-k="${k}"]`).getAttribute('src');
+  // where a (non-sticky) block sits on the page, measured once and again only when the page changes size,
+  // so scroll handlers do arithmetic instead of making the browser lay the page out several times a frame
+  const geo = new Map();
+  const docBox = el => { let g = geo.get(el); if(!g){ const r = el.getBoundingClientRect(); g = { top: r.top + scrollY, h: r.height }; geo.set(el, g); } return g; };
+  const regeo = () => { geo.clear(); VIEW_H = innerHeight; };
+  addEventListener('resize', regeo); new ResizeObserver(regeo).observe(document.body);
+  // the scroll position and window height, read once per scroll before anything writes styles (reading them later forces a layout)
+  let SCROLL_Y = scrollY, VIEW_H = innerHeight;
+  addEventListener('scroll', () => { SCROLL_Y = scrollY; }, { passive:true });
 
   /* ---------- pins: shared by desktop and phones ---------- */
   // phones get the same pinned, scroll-played sections as desktop, laid out for the narrow screen
@@ -1154,9 +1163,10 @@
       track.classList.toggle('pinned', on);
       top = head + Math.max(6, (room - h) / 2);
       if(on){ sticky.style.top = top + 'px'; track.style.height = h + len() + 'px'; }
+      regeo();
       return on;
     };
-    const progress = () => { const r = track.getBoundingClientRect(); return Math.min(1, Math.max(0, (top - r.top) / (r.height - sticky.offsetHeight || 1))); };
+    const progress = () => { const g = docBox(track); return Math.min(1, Math.max(0, (top - (g.top - SCROLL_Y)) / (g.h - docBox(sticky).h || 1))); };
     // scroll to a point of the pinned stretch (0..1)
     const seek = q => scrollTo({ top: track.getBoundingClientRect().top + scrollY - top + (track.offsetHeight - sticky.offsetHeight) * q, behavior:'smooth' });
     pins.push({ on:() => on, track, sticky });
@@ -1178,14 +1188,14 @@
       // while a section is pinned the page looks still, so the rail holds still too:
       // the scrolling spent inside pinned sections is taken out of the count
       const held = [];
-      if(document.querySelector('#cases.pinned')) $$('.case').forEach(c => held.push([c.getBoundingClientRect().top + scrollY, c.offsetHeight - innerHeight]));
+      if(document.querySelector('#cases.pinned')) $$('.case').forEach(c => { const g = docBox(c); held.push([g.top, g.h - VIEW_H]); });
       const kt = document.querySelector('#kinTrack.pinned');
-      if(kt){ const k = $('.kin', kt); held.push([kt.getBoundingClientRect().top + scrollY - (parseFloat(k.style.top) || 0), kt.offsetHeight - k.offsetHeight]); }
+      if(kt){ const k = $('.kin', kt); held.push([docBox(kt).top - (parseFloat(k.style.top) || 0), docBox(kt).h - docBox(k).h]); }
       const tr = document.querySelector('#sheetTrack.pinned');
-      if(tr){ const w = $('.sheet-pin', tr); held.push([tr.getBoundingClientRect().top + scrollY - (parseFloat(w.style.top) || 0), tr.offsetHeight - w.offsetHeight]); }
-      pins.forEach(q => { if(q.on()) held.push([q.track.getBoundingClientRect().top + scrollY - (parseFloat(q.sticky.style.top) || 0), q.track.offsetHeight - q.sticky.offsetHeight]); });
+      if(tr){ const w = $('.sheet-pin', tr); held.push([docBox(tr).top - (parseFloat(w.style.top) || 0), docBox(tr).h - docBox(w).h]); }
+      pins.forEach(q => { if(q.on()) held.push([docBox(q.track).top - (parseFloat(q.sticky.style.top) || 0), docBox(q.track).h - docBox(q.sticky).h]); });
       const spent = y => held.reduce((n, [a, len]) => n + Math.min(Math.max(y - a, 0), Math.max(len, 0)), 0);
-      const max = document.documentElement.scrollHeight - innerHeight, y = scrollY - spent(scrollY), ymax = max - spent(max);
+      const max = docBox(document.documentElement).h - VIEW_H, y = SCROLL_Y - spent(SCROLL_Y), ymax = max - spent(max);
       const v = String(1 + Math.round(Math.min(1, y / (ymax || 1)) * 35)).padStart(2, '0');
       rail.style.setProperty('--sp', (-y * .35).toFixed(1) + 'px');
       if(v !== exp.textContent){
@@ -1469,10 +1479,12 @@
       steps.innerHTML = fields.map(() => '<i><b></b></i>').join('');
       $('.fields', c).before(steps);
       const bars = $$('b', steps);
-      let last = -1, step = -1;
-      const progress = () => { const r = c.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))); };
+      let last = -1, step = -1, lastP = -1;
+      const progress = () => { const g = docBox(c); return Math.min(1, Math.max(0, (SCROLL_Y - g.top) / (g.h - VIEW_H))); };
       const update = () => {
-        const p = progress(), t = Math.min(1, Math.max(0, (p - .08) / .7));
+        const p = progress();
+        if(p === lastP) return; lastP = p;
+        const t = Math.min(1, Math.max(0, (p - .08) / .7));
         if(Math.abs(t - last) > .001){ draw(t); last = t; }
         const k = Math.min(fields.length - 1, Math.floor(p * fields.length * .999));
         bars.forEach((b, i) => b.style.width = Math.min(1, Math.max(0, p * fields.length - i)) * 100 + '%');
@@ -1481,8 +1493,8 @@
       // clicking a section name scrolls to the part of the story it belongs to
       fields.forEach((f, i) => $('summary', f).addEventListener('click', e => {
         e.preventDefault();
-        const top = c.getBoundingClientRect().top + scrollY, span = c.offsetHeight - innerHeight;
-        scrollTo({ top: top + span * (i + .5) / fields.length, behavior:'smooth' });
+        const g = docBox(c), span = g.h - innerHeight;
+        scrollTo({ top: g.top + span * (i + .5) / fields.length, behavior:'smooth' });
       }));
       let ticking = false;
       addEventListener('scroll', () => { if(ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; update(); }); }, { passive:true });
@@ -1512,11 +1524,12 @@
   const caseEls = $$('.case');
   const nb = () => {
     let cur = -1;
-    caseEls.forEach((c, i) => { const r = c.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = i; });
+    const vis = el => { const g = docBox(el), top = g.top - SCROLL_Y; return top <= VIEW_H * .35 && top + g.h > VIEW_H * .6; };
+    caseEls.forEach((c, i) => { if(vis(c)) cur = i; });
     const kt = $('#kinTrack.pinned');
-    if(cur < 0 && kt){ const r = kt.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = 'kin'; }
+    if(cur < 0 && kt && vis(kt)) cur = 'kin';
     const jt = $('#sheetTrack.pinned');
-    if(cur < 0 && jt){ const r = jt.getBoundingClientRect(); if(r.top <= innerHeight * .35 && r.bottom > innerHeight * .6) cur = 'journal'; }
+    if(cur < 0 && jt && vis(jt)) cur = 'journal';
     nextBtn.classList.toggle('show', cur !== -1);
     if(cur === -1 || nextBtn._cur === cur) return;
     nextBtn._cur = cur;
@@ -1556,15 +1569,16 @@
   tabs.append(tabIn); document.body.append(tabs);
   const tabLinks = $$('a:not(.skip)', tabs);
   const tb = () => {
-    const first = caseEls[0].getBoundingClientRect(), last = caseEls[caseEls.length - 1].getBoundingClientRect();
-    const inside = first.top <= innerHeight * .55 && last.bottom > innerHeight * .5;
+    const box = el => { const g = docBox(el), top = g.top - SCROLL_Y; return { top, height: g.h, bottom: top + g.h }; };
+    const first = box(caseEls[0]), last = box(caseEls[caseEls.length - 1]);
+    const inside = first.top <= VIEW_H * .55 && last.bottom > VIEW_H * .5;
     tabs.classList.toggle('show', inside);
     if(!inside) return;
     caseEls.forEach((c, i) => {
-      const r = c.getBoundingClientRect(), span = Math.max(1, r.height - innerHeight);
-      const p = Math.min(1, Math.max(0, -r.top / span)), here = r.top <= innerHeight * .4 && r.bottom > innerHeight * .4;
+      const r = box(c), span = Math.max(1, r.height - VIEW_H);
+      const p = Math.min(1, Math.max(0, -r.top / span)), here = r.top <= VIEW_H * .4 && r.bottom > VIEW_H * .4;
       tabLinks[i].classList.toggle('on', here);
-      tabLinks[i].classList.toggle('done', !here && r.bottom <= innerHeight * .4);
+      tabLinks[i].classList.toggle('done', !here && r.bottom <= VIEW_H * .4);
       $('i', tabLinks[i]).style.width = here ? (p * 100).toFixed(1) + '%' : '';
     });
   };
@@ -1687,12 +1701,13 @@
         top = Math.max(70, (innerHeight - kin.offsetHeight) / 2);
         kin.style.top = pinned ? top + 'px' : '';
         track.style.height = pinned ? kin.offsetHeight + innerHeight * 1.6 + 'px' : '';
+        regeo();
       };
       const update = () => {
         if(!track.classList.contains('pinned')) return render(1);
-        const r = track.getBoundingClientRect();
-        $('.pin-title', track).classList.toggle('on', r.top <= top + 2);
-        const p = Math.min(1, Math.max(0, (top - r.top) / (r.height - kin.offsetHeight)));
+        const g = docBox(track), rTop = g.top - SCROLL_Y;
+        $('.pin-title', track).classList.toggle('on', rTop <= top + 2);
+        const p = Math.min(1, Math.max(0, (top - rTop) / (g.h - docBox(kin).h)));
         const t = Math.min(1, p / .92);
         if(Math.abs(t - last) > .0005){ last = t; render(t); }
       };
@@ -1853,17 +1868,18 @@
         if(!pinned) wrapEl.style.maxWidth = '';
         // a screen's height of scrolling for every three frames
         track.style.height = pinned ? wrapEl.offsetHeight + VH() * prints.length / 3 + 'px' : '';
+        regeo();
       };
       let most = 0;
       const update = () => {
-        const r = track.getBoundingClientRect();
+        const g = docBox(track), r = { top: g.top - SCROLL_Y, height: g.h };
         // the small heading shows only once the sheet has locked, so it never doubles up with the real one
         ptitle.classList.toggle('on', pinned && r.top <= top + 2);
         if(pinned){
-          const p = Math.min(1, Math.max(0, (top - r.top) / (r.height - wrapEl.offsetHeight)));
+          const p = Math.min(1, Math.max(0, (top - r.top) / (r.height - docBox(wrapEl).h)));
           aim(p);
         } else {
-          const p = Math.min(1, Math.max(0, (innerHeight * .72 - r.top) / (r.height * 1.05)));
+          const p = Math.min(1, Math.max(0, (VIEW_H * .72 - r.top) / (r.height * 1.05)));
           most = Math.max(most, Math.round(p * prints.length)); setDev(most);
         }
       };
