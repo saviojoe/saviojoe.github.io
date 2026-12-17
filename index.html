@@ -1180,6 +1180,9 @@
     const spy = new IntersectionObserver(es => es.forEach(e => {
       if(!e.isIntersecting) return;
       links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+      // on phones the rail is a sideways strip: slide the lit frame into view
+      const lit = links.find(a => a.classList.contains('on')), ol = lit && lit.closest('ol');
+      if(ol && ol.scrollWidth > ol.clientWidth + 1) ol.scrollTo({ left: ol.scrollLeft + lit.getBoundingClientRect().left - ol.getBoundingClientRect().left - (ol.clientWidth - lit.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
     }), { rootMargin:'-45% 0px -50% 0px' });
     $$('#top, main > section').forEach(s => spy.observe(s));
     let tick = false;
