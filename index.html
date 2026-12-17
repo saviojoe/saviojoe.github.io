@@ -250,7 +250,7 @@
 
 
   /* ---------- pinned cases: the case holds still while scrolling plays it ---------- */
-  @media (min-width:901px) and (min-height:720px) and (prefers-reduced-motion:no-preference){
+  @media (min-width:901px) and (min-height:560px) and (prefers-reduced-motion:no-preference){
     .cases.pinned .case{ height:205vh; padding:0; }
     .cases.pinned .case-in{ position:sticky; top:max(70px, calc(50vh - 330px)); padding:30px 0; }
     .cases.pinned .case-demo{ position:static; }
@@ -1132,7 +1132,7 @@
   // phones get the same pinned, scroll-played sections as desktop, laid out for the narrow screen
   const phone = !reduce && matchMedia('(max-width:900px)').matches;
   // phone vs desktop layout is chosen at load; if the window is resized across that line (or below the desktop pin's height), reload into the right one
-  if(!reduce) ['(max-width:900px)', '(min-width:901px) and (min-height:720px)'].forEach(q => matchMedia(q).addEventListener('change', () => location.reload()));
+  if(!reduce) ['(max-width:900px)', '(min-width:901px) and (min-height:560px)'].forEach(q => matchMedia(q).addEventListener('change', () => location.reload()));
   // a steady screen height: 100svh ignores the browser bar sliding in and out, so pinned sections never jump
   const vhProbe = document.createElement('div');
   vhProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
@@ -1426,7 +1426,7 @@
   };
 
   /* ---------- cases: pinned and played by scroll on desktop, looping elsewhere ---------- */
-  const pin = !reduce && matchMedia('(min-width:901px) and (min-height:720px)').matches;
+  const pin = !reduce && matchMedia('(min-width:901px) and (min-height:560px)').matches;
   if(pin) $('#cases').classList.add('pinned');
   $$('.case').forEach(c => {
     const render = demos[c.dataset.demo]($('.stage', c));
@@ -1476,6 +1476,17 @@
       relayout.push(lay);
     }
     if(pin){
+      // short laptop screens: scale the case down just enough that it fits under the case bar
+      const inner = $('.case-in', c);
+      const fitCase = () => {
+        inner.style.transform = ''; inner.style.transformOrigin = '';
+        // measure with each story part open in turn and fit the tallest
+        const ds = $$('.fields details', c), was = ds.map(d => d.open);
+        const tallest = Math.max(...ds.map((d, i) => { ds.forEach((e, j) => e.open = j === i); return inner.offsetHeight; }));
+        ds.forEach((d, i) => d.open = was[i]);
+        const top = parseFloat(getComputedStyle(inner).top) || 70, room = innerHeight - top - 6;
+        if(tallest > room){ inner.style.transformOrigin = '50% 0'; inner.style.transform = 'scale(' + Math.max(.7, room / tallest).toFixed(3) + ')'; }
+      };
       // scroll position inside this case drives the demo, and steps the text through its sections
       const fields = $$('.fields details', c), steps = document.createElement('div');
       steps.className = 'case-step'; steps.setAttribute('aria-hidden', 'true');
@@ -1501,7 +1512,7 @@
       }));
       let ticking = false;
       addEventListener('scroll', () => { if(ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; update(); }); }, { passive:true });
-      update();
+      update(); fitCase(); addEventListener('resize', fitCase); document.fonts && document.fonts.ready.then(fitCase);
       return;
     }
     // one loop: 4.5s sorting the mess, 3s holding the result, 1s back on the mess
@@ -1692,7 +1703,7 @@
     if(reduce){ render(1); return; }
 
     const track = $('#kinTrack'), kin = $('.kin', track);
-    const canPin = () => matchMedia('(min-width:901px) and (min-height:720px)').matches;
+    const canPin = () => matchMedia('(min-width:901px) and (min-height:560px)').matches;
     if(canPin()){
       // desktop: the section holds still and scrolling plays the film through
       let top = 0, last = -1;
@@ -1852,18 +1863,22 @@
           top = Math.max(6, (ROOM() - wrapEl.offsetHeight) / 2);
         } else {
           track.classList.add('pinned'); wrapEl.style.maxWidth = '';
-          // make room for the heading by narrowing the sheet a little (photos scale, captions don't)
-          const avail = innerHeight - 40, W1 = wrapEl.offsetWidth, h1 = wrapEl.offsetHeight;
-          if(h1 > avail){
+          // make room by narrowing the sheet (photos scale, captions don't)
+          const avail = innerHeight - 40, W1 = wrapEl.offsetWidth;
+          const narrow = floor => {
+            wrapEl.style.maxWidth = '';
+            const h1 = wrapEl.offsetHeight; if(h1 <= avail) return;
             // height grows in a straight line with width: measure at two widths and solve for the one that fits
             const W2 = W1 * .8; wrapEl.style.maxWidth = W2 + 'px';
             const h2 = wrapEl.offsetHeight, slope = (h1 - h2) / (W1 - W2 || 1);
-            const w = slope > 0 ? W2 - (h2 - avail) / slope - 2 : W1;
-            wrapEl.style.maxWidth = Math.max(W1 * .7, Math.min(W1, w)) + 'px';
-          }
-          if(wrapEl.offsetHeight > avail){ wrapEl.style.maxWidth = ''; track.classList.add('notitle'); }
+            const w = slope > 0 ? W2 - (h2 - avail) / slope - 8 : W1;
+            wrapEl.style.maxWidth = Math.max(W1 * floor, Math.min(W1, w)) + 'px';
+          };
+          // first with the heading above the sheet, then without it, narrower still on short laptop screens
+          narrow(.7);
+          if(wrapEl.offsetHeight > avail){ track.classList.add('notitle'); narrow(.55); }
           const fits = wrapEl.offsetHeight < innerHeight - 40;
-          pinned = matchMedia('(min-width:901px) and (min-height:720px)').matches && fits;
+          pinned = matchMedia('(min-width:901px) and (min-height:560px)').matches && fits;
           track.classList.toggle('pinned', pinned);
           top = Math.max(20, (innerHeight - wrapEl.offsetHeight) / 2);
         }
